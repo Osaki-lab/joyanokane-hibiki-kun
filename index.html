@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>除夜の鐘ひびきくん</title>
+<meta name="description" content="鐘の大きさ・厚さ・ゆがみ・つく強さを変えて、ゴーンと鳴らそう。低い音のわけと「ワーン、ワーン」のひみつを、音と波で確かめるアプリ。">
+<style>
+:root{--bg:#20263f;--panel:#2c3454;--ink:#f3efe2;--soft:#c3c8dc;--line:#5d678f;--gold:#f2bb62;--green:#8fc9b3;--dark:#171b2f}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Maru Gothic ProN","Zen Maru Gothic",system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.7}
+main{max-width:760px;margin:0 auto;padding:14px}
+h1{text-align:center;margin:6px 0 0;font-size:1.7rem}
+.sub{text-align:center;word-break:keep-all;text-wrap:balance;margin:0 0 12px;color:var(--soft)}
+section{background:var(--panel);border-radius:16px;padding:14px;margin:12px 0}
+h2{margin:0 0 8px;font-size:1.15rem}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:is(button,input):focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.row>b{flex:0 0 4.6em;font-size:.95rem}
+.b{border:2px solid var(--line);background:transparent;border-radius:10px;padding:6px 13px;min-height:44px}
+.b[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--dark);font-weight:bold}
+.b:disabled{opacity:.55;cursor:default}
+.go{background:var(--gold);border-color:var(--gold);color:var(--dark);font-weight:bold}
+#hit{font-size:1.15rem;padding:8px 30px}
+canvas{display:block;width:100%}
+#cv{height:320px;border-radius:12px;background:var(--dark)}
+#env{height:120px}#wav{height:110px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 0;text-align:center}
+.nums span{font-size:.8rem;color:var(--soft)}
+.nums b{display:block;font-size:1.15rem;color:var(--ink);font-variant-numeric:tabular-nums}
+.sl{display:grid;grid-template-columns:4.6em 1fr 5em;gap:8px;align-items:center}
+.sl label{font-weight:bold;font-size:.95rem}
+.sl output{text-align:right;font-weight:bold;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--gold)}
+.msg{font-weight:bold;margin:8px 0;min-height:1.7em}
+.mini{font-size:.87rem;color:var(--soft);margin:6px 0}
+.q{border-top:1px solid var(--line);padding:8px 0}
+.q p{margin:4px 0}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.9rem}
+th,td{border-bottom:1px solid var(--line);padding:5px 8px 5px 0;text-align:left;white-space:nowrap}
+th{font-size:.82rem;font-weight:normal;color:var(--soft)}
+dl{margin:0}dt{font-weight:bold;color:var(--gold)}dd{margin:0 0 6px}
+ol,ul{margin:6px 0;padding-left:1.4em}
+footer{text-align:center;font-size:.85rem;color:var(--soft);margin:18px 0 8px}
+@media(max-width:520px){h1{font-size:1.45rem}#cv{height:280px}.row>b{flex-basis:100%;margin-bottom:-6px}}
+</style>
+</head>
+<body>
+<main>
+<h1>除夜の鐘ひびきくん</h1>
+<p class="sub">ゴーンのあとの<wbr><span style="white-space:nowrap">「ワーン、ワーン」は、</span><wbr>どこから来る？</p>
+
+<section aria-label="鐘をつく">
+  <canvas id="cv" role="img" aria-label="つり鐘と、鐘の口のふるえ方"></canvas>
+  <p class="mini">右上の輪は、下から見た鐘の口。ふるえ方を大げさに、ゆっくり見せています。</p>
+  <div class="row" style="justify-content:center">
+    <button class="b go" id="hit">鐘をつく</button>
+    <button class="b" id="stop">音を止める</button>
+  </div>
+  <p class="msg" id="msg" aria-live="polite" style="text-align:center"></p>
+  <div class="sl"><label for="D">大きさ</label><input type="range" id="D" min="50" max="280" step="2" value="86"><output id="Do"></output></div>
+  <div class="sl"><label for="A">ゆがみ</label><input type="range" id="A" min="0" max="1.2" step="0.1" value="0.4"><output id="Ao"></output></div>
+  <div class="row" id="thick"><b>厚さ</b></div>
+  <div class="row" id="pow"><b>つく強さ</b></div>
+  <div class="nums">
+    <span>音の高さ<b id="nF"></b></span><span>うなり<b id="nB"></b></span><span>ひびく時間<b id="nT"></b></span>
+  </div>
+  <p class="mini">大きさは、鐘の口のさしわたし。ゆがみは、鐘の形や厚さのかたより具合です。音が出ないときは、消音モードと音量を確かめてください。低い音はイヤホンのほうがよく聞こえます（音量は小さめから）。</p>
+</section>
+
+<section>
+  <h2>音を波で見る</h2>
+  <p class="mini">30秒間の音の大きさ（ふくらんだりしぼんだりがうなり）</p>
+  <canvas id="env" role="img" aria-label="30秒間の音の大きさのグラフ"></canvas>
+  <p class="mini">0.05秒だけ拡大（波の数が多いほど高い音）。点線は1つ前についた鐘</p>
+  <canvas id="wav" role="img" aria-label="0.05秒間の波のグラフ"></canvas>
+</section>
+
+<section>
+  <h2>つく前に予想しよう</h2>
+  <div id="quiz"></div>
+</section>
+
+<section>
+  <h2>なぞの鐘をさがせ</h2>
+  <p>どこかのお寺で、鐘が鳴っています。上の「大きさ」と「ゆがみ」を動かして、同じ音の鐘を見つけてください。厚さは「ふつう」です。</p>
+  <div class="row">
+    <button class="b go" id="mPlay">なぞの鐘を聞く</button>
+    <button class="b" id="mAns" disabled>この鐘だ！</button>
+    <button class="b" id="mNew">べつの鐘にする</button>
+  </div>
+  <p class="msg" id="mMsg" aria-live="polite"></p>
+</section>
+
+<section>
+  <h2>条件をそろえてくらべる</h2>
+  <dl>
+    <dt>変える</dt><dd>1つだけ選ぶ（大きさ・ゆがみ・厚さ・つく強さのどれか）</dd>
+    <dt>同じにする</dt><dd>のこりの全部</dd>
+    <dt>測る</dt><dd>音の高さ、うなりの回数、ひびく時間</dd>
+  </dl>
+  <div class="row"><button class="b go" id="rec">いまの鐘を記録</button><button class="b" id="copy">記録表をコピー</button><button class="b" id="clr">記録を消す</button><span id="cMsg" aria-live="polite"></span></div>
+  <div class="wrap" id="tbl"></div>
+</section>
+
+<section>
+  <h2>鐘の中で起きていること</h2>
+  <ol>
+    <li><b>口がゆがんでふるえる。</b>つかれた鐘の口は、まるから「だ円」、反対向きの「だ円」へと、目に見えないほど小さく、すばやく形を変えています。</li>
+    <li><b>大きい鐘はゆっくりふるえる。</b>1秒間にふるえる回数（振動数、単位はヘルツ）が少ないほど、低い音になります。</li>
+    <li><b>強くついても、高さはほぼ同じ。</b>変わるのは、音の大きさと、はじめの「カン」というかたい音の多さです。</li>
+    <li><b>うなりは、2つの音の重なり。</b>鐘の形にわずかなかたよりがあると、ほんの少しだけ高さのちがう2つの音が同時に出ます。波がそろうと大きく、ずれると小さく聞こえます。1秒間のうなりの回数は、2つの音の振動数の差です。</li>
+  </ol>
+  <p>鐘の音には、3つの段階の名前があります。ついた瞬間の「アタリ」、つづく数秒から10秒ほどの「オシ」、長く残る「オクリ」。耳をすませて、どこで変わるか聞いてみよう。</p>
+</section>
+
+<section>
+  <h2>家で確かめるなら</h2>
+  <p>取っ手のついたマグカップのふちを、スプーンで軽くたたきます。取っ手の真上と、そこからななめ（45度）にずらした所では、音の高さがちがって聞こえます。取っ手の重さが「かたより」になって、2つの音が生まれるからです。鐘のうなりと同じしくみです。</p>
+  <p class="mini">たたくのは、割れないようにそっと。からっぽのカップで試してください。</p>
+</section>
+
+<section>
+  <h2>108回に挑戦</h2>
+  <p>これまでについた回数：<b id="cnt"></b></p>
+  <p class="mini">除夜の鐘は108回つくお寺が多く、回数やつき方はお寺によってちがいます。回数はこの端末の中だけに残ります。</p>
+  <button class="b" id="cz">回数を0にもどす</button>
+</section>
+
+<section>
+  <h2>このアプリの計算</h2>
+  <p class="mini" id="calc">同じ形の鐘なら、振動数は大きさに反比例し、厚さに比例するとして計算しています。京都・妙心寺の鐘（口径86cm、約129ヘルツ）を基準にしました。高い音のまざり方、消えていくはやさ、ゆがみの割合は、鐘らしく聞こえるように決めた値です。スマホの小さなスピーカーでもうなりが分かるよう、高いほうの音にも同じはやさのうなりをつけています。本物の鐘は、1つずつちがう音がします。</p>
+</section>
+<footer>© 2026 理科室にいるけど</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+/*SIM*/
+const TH={"うすい":.8,"ふつう":1,"あつい":1.25},PW={"そっと":.35,"ふつう":.65,"力いっぱい":1};
+// 振動数：同じ形なら口径に反比例、厚さに比例（口径86cm・129Hzを基準）
+const calc=o=>{const f=129*86/o.D*TH[o.th],beat=f*o.A/100,tau=3000/(Math.PI*f);return{f,beat,tau,t60:tau*Math.log(1000)}};
+const MIX=.75; // ペアのもう一方の音の大きさ
+const envAt=(c,t)=>Math.exp(-t/c.tau)*Math.sqrt(1+MIX*MIX+2*MIX*Math.cos(2*Math.PI*c.beat*t))/(1+MIX);
+// [基音との比, 強さ, 消えるはやさの倍率]
+const PART=[[1,1,1],[1.98,.45,2.2],[2.83,.42,3.2],[4.2,.24,7],[5.42,.18,12],[7.6,.12,22],[10.3,.08,38]];
+/*END*/
+const s={D:86,A:.4,th:"ふつう",pw:"ふつう"};
+let ac,out,live=[],ring=null,prev=null,swing=null,raf=0;
+const still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+let count=0;try{count=+localStorage.getItem("joya-count")||0}catch(e){}
+
+function audio(){
+  if(!ac){
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    out=ac.createDynamicsCompressor();const g=ac.createGain();g.gain.value=.5;out.connect(g).connect(ac.destination);
+  }
+  if(ac.state!=="running")ac.resume();
+}
+function hush(v,t=.15){
+  const n=ac.currentTime;
+  v.bus.gain.cancelScheduledValues(n);v.bus.gain.setValueAtTime(v.bus.gain.value,n);v.bus.gain.linearRampToValueAtTime(0,n+t);
+  v.os.forEach(o=>{try{o.stop(n+t+.05)}catch(e){}});
+}
+function sound(o,wait){
+  audio();
+  while(live.length>2)hush(live.shift(),.6);
+  const c=calc(o),p=PW[o.pw],t0=ac.currentTime+wait,bus=ac.createGain(),os=[];
+  bus.gain.value=.45*p;bus.connect(out);
+  PART.forEach(([r,w,d],k)=>{
+    const tau=c.tau/d,end=t0+Math.min(90,tau*7),amp=w*Math.pow(p,k*.35);
+    (k<3?[[0,1],[c.beat,MIX]]:[[0,1]]).forEach(([df,m])=>{
+      const x=ac.createOscillator(),g=ac.createGain();
+      x.frequency.value=c.f*r+df;
+      g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(amp*m*.5,t0+.004+.004/(k+1));
+      g.gain.setTargetAtTime(0,t0+.01,tau);
+      x.connect(g).connect(bus);x.start(t0);x.stop(end);os.push(x);
+    });
+  });
+  // 木の棒が当たる「ドン」
+  const n=ac.createBufferSource(),b=ac.createBuffer(1,ac.sampleRate*.08|0,ac.sampleRate),a=b.getChannelData(0);
+  for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.exp(-i/a.length*7);
+  const lp=ac.createBiquadFilter();lp.type="lowpass";lp.frequency.value=300+900*p;
+  n.buffer=b;n.connect(lp).connect(bus);n.start(t0);os.push(n);
+  const v={bus,os};live.push(v);os[0].onended=()=>{live=live.filter(x=>x!==v)};
+}
+const now=()=>performance.now()/1000;
+function hit(){
+  const o={...s},w=still?.02:.45;
+  sound(o,w);
+  if(ring)prev=ring.o;
+  swing={t:now(),w};ring={o,c:calc(o),t:now()+w};
+  count++;try{localStorage.setItem("joya-count",count)}catch(e){}
+  $("cnt").textContent=count+"回";
+  $("msg").textContent=count===108?"108回目！ よいお年を。":count%108===0?`${count}回目。すごい根気！`:"";
+  kick();
+}
+function stopAll(){live.forEach(v=>hush(v));live=[];ring=null;swing=null;kick()}
+
+/* 画面 */
+function fit(cv){
+  const r=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r)}
+  const g=cv.getContext("2d");g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return[g,w,h];
+}
+const STAR=Array.from({length:46},(_,i)=>[Math.abs(Math.sin(i*12.9898)*43758.5453)%1,Math.abs(Math.sin(i*78.233)*24634.6345)%1*.62,.6+(i%4)*.3]);
+function scene(){
+  const [g,W,H]=fit($("cv")),t=now();
+  const sky=g.createLinearGradient(0,0,0,H);sky.addColorStop(0,"#12162b");sky.addColorStop(1,"#36406a");g.fillStyle=sky;g.fillRect(0,0,W,H);
+  g.fillStyle="#e9e4cf";STAR.forEach(([x,y,r])=>{g.globalAlpha=.35+r*.3;g.beginPath();g.arc(x*W,y*H,r,0,7);g.fill()});g.globalAlpha=1;
+  const m=H/5.4,gy=H-18,cx=W*(W<420?.53:.5); // 1mの長さ
+  g.fillStyle="#e4e8f2";g.fillRect(0,gy,W,18);
+  // 鐘つき堂
+  const beam=gy-5*m,px=Math.min(W*.47,2.5*m+16);
+  g.fillStyle="#5b3b2b";g.fillRect(cx-px,beam,9,gy-beam);g.fillRect(cx+px-9,beam,9,gy-beam);g.fillRect(cx-px-10,beam-2,px*2+20,11);
+  // 鐘
+  const D=s.D/100*m,h=D*1.35,by=gy-.55*m,ty=by-h,amp=ring?envAt(ring.c,Math.max(0,t-ring.t))*(t>=ring.t?1:0)*PW[ring.o.pw]:0;
+  g.strokeStyle="#a99a7c";g.lineWidth=3;g.beginPath();g.moveTo(cx,beam+8);g.lineTo(cx,ty-D*.08);g.stroke();
+  g.lineWidth=Math.max(2,D*.05);g.strokeStyle="#4f8b78";g.beginPath();g.arc(cx,ty-D*.03,D*.1,Math.PI,0);g.stroke();
+  const wob=still?0:amp*1.6*Math.sin(t*70);
+  const path=()=>{g.beginPath();g.moveTo(cx-D*.38,ty+D*.12);g.quadraticCurveTo(cx-D*.36,ty,cx,ty);g.quadraticCurveTo(cx+D*.36,ty,cx+D*.38,ty+D*.12);
+    g.bezierCurveTo(cx+D*.43,ty+h*.45,cx+D*.44,ty+h*.8,cx+D/2+wob,by);g.lineTo(cx-D/2-wob,by);g.bezierCurveTo(cx-D*.44,ty+h*.8,cx-D*.43,ty+h*.45,cx-D*.38,ty+D*.12);g.closePath()};
+  const bz=g.createLinearGradient(cx-D/2,0,cx+D/2,0);bz.addColorStop(0,"#3c6e60");bz.addColorStop(.35,"#8fc9b3");bz.addColorStop(1,"#2d5449");
+  path();g.fillStyle=bz;g.fill();
+  g.save();path();g.clip();g.strokeStyle="rgba(20,45,38,.55)";g.lineWidth=Math.max(1,D*.018);
+  [.3,.62,.68,.9].forEach(k=>{g.beginPath();g.moveTo(cx-D,ty+h*k);g.lineTo(cx+D,ty+h*k);g.stroke()});
+  g.beginPath();g.moveTo(cx,ty+h*.3);g.lineTo(cx,ty+h*.62);g.stroke();
+  g.fillStyle="rgba(20,45,38,.55)";for(let r=0;r<3;r++)for(let k=0;k<4;k++)for(const q of[-1,1]){g.beginPath();g.arc(cx+q*D*(.09+k*.075),ty+h*(.12+r*.055),D*.016,0,7);g.fill()}
+  g.restore();
+  // 鐘をつく棒（しゅもく）
+  const hy=by-h*.24,edge=cx-D*.46;let back=.45*m;
+  if(swing){const u=(t-swing.t)/swing.w;if(u<1)back=u<.6?.45*m+.5*m*Math.sin(u/.6*Math.PI/2):.95*m*(1-Math.pow((u-.6)/.4,2));else{const a=t-swing.t-swing.w;back=.45*m*(1-Math.exp(-a*2.2)*Math.cos(a*3))}}
+  const L=Math.min(1.25*m,Math.max(.7*m,edge-.95*m-4)),x2=edge-Math.max(0,back),x1=x2-L;
+  g.strokeStyle="#a99a7c";g.lineWidth=2;[.25,.8].forEach(k=>{g.beginPath();g.moveTo(edge-.45*m-L*(1-k),beam+8);g.lineTo(x1+L*k,hy);g.stroke()});
+  g.fillStyle="#b98350";g.fillRect(x1,hy-.09*m,L,.18*m);g.fillStyle="#d9a873";g.fillRect(x2-4,hy-.09*m,4,.18*m);
+  // 人（160cm）
+  const hx=cx+Math.min(W*.5-20,px+.55*m),ph=1.6*m;g.fillStyle="#d8794f";
+  g.beginPath();g.moveTo(hx-.2*m,gy);g.quadraticCurveTo(hx-.22*m,gy-ph*.8,hx,gy-ph*.8);g.quadraticCurveTo(hx+.22*m,gy-ph*.8,hx+.2*m,gy);g.fill();
+  g.fillStyle="#f3d9bd";g.beginPath();g.arc(hx,gy-ph*.88,ph*.12,0,7);g.fill();
+  // 広がる音
+  if(ring&&t>ring.t&&!still){g.strokeStyle="#f2bb62";g.lineWidth=2;for(let k=0;k<3;k++){const u=((t-ring.t)*.5+k/3)%1;if((t-ring.t)*.5<k/3-.001&&k)continue;g.globalAlpha=(1-u)*amp*.8;g.beginPath();g.arc(cx,by-h*.4,D*.6+u*W*.4,0,7);g.stroke()}g.globalAlpha=1}
+  // 口のふるえ（下から見た形・大げさ）
+  const R=Math.min(34,W*.075),ix=W-R*1.5-8,iy=R*1.4+8;
+  g.fillStyle="rgba(18,22,43,.85)";g.beginPath();g.arc(ix,iy,R*1.42,0,7);g.fill();
+  g.strokeStyle="#5d678f";g.lineWidth=1.5;g.setLineDash([3,4]);g.beginPath();g.arc(ix,iy,R,0,7);g.stroke();g.setLineDash([]);
+  const a=ring&&t>=ring.t?t-ring.t:0,am=ring&&a>0?Math.exp(-a/ring.c.tau)*.2*PW[ring.o.pw]:0,vf=still?0:1.6;
+  const e1=am*Math.cos(2*Math.PI*vf*a),e2=am*MIX*Math.cos(2*Math.PI*(vf+(ring?ring.c.beat:0))*a);
+  g.strokeStyle="#8fc9b3";g.lineWidth=4;g.beginPath();
+  for(let i=0;i<=72;i++){const q=i/72*2*Math.PI,r=R*(1+e1*Math.cos(2*q)+e2*Math.sin(2*q));g.lineTo(ix+r*Math.cos(q),iy+r*Math.sin(q))}g.closePath();g.stroke();
+  g.fillStyle="#f3efe2";g.font="12px system-ui,sans-serif";g.textAlign="center";g.fillText("口の形",ix,iy+4);
+}
+function graphs(){
+  const o=ring?ring.o:s,c=calc(o);
+  {const [g,W,H]=fit($("env")),h=H-20,mid=h/2,p=PW[o.pw];
+   g.strokeStyle="#5d678f";g.lineWidth=1;g.beginPath();g.moveTo(0,mid);g.lineTo(W,mid);g.stroke();
+   g.fillStyle="#8fc9b3";g.beginPath();
+   for(let x=0;x<=W;x++)g.lineTo(x,mid-envAt(c,x/W*30)*p*mid*.95);
+   for(let x=W;x>=0;x--)g.lineTo(x,mid+envAt(c,x/W*30)*p*mid*.95);g.fill();
+   g.fillStyle="#c3c8dc";g.font="12px system-ui,sans-serif";
+   [0,10,20,30].forEach(t=>{g.textAlign=t===0?"left":t===30?"right":"center";g.fillText(t+"秒",t/30*W,H-4)});
+   if(ring){const t=now()-ring.t;if(t>=0&&t<=30){g.strokeStyle="#f2bb62";g.lineWidth=2.5;g.beginPath();g.moveTo(t/30*W,0);g.lineTo(t/30*W,h);g.stroke()}}}
+  {const [g,W,H]=fit($("wav")),mid=H/2;
+   const line=(q,col,dash)=>{const f=calc(q).f,p=PW[q.pw];g.strokeStyle=col;g.lineWidth=2.5;g.setLineDash(dash);g.beginPath();for(let x=0;x<=W;x++)g.lineTo(x,mid-Math.sin(2*Math.PI*f*x/W*.05)*p*mid*.88);g.stroke();g.setLineDash([])};
+   if(prev&&ring)line(prev,"#c3c8dc",[4,5]);
+   line(o,"#f2bb62",[]);}
+}
+function loop(){
+  raf=0;scene();graphs();
+  if(ring&&now()-ring.t<Math.min(90,ring.c.t60))kick();
+}
+function kick(){if(!raf)raf=requestAnimationFrame(loop)}
+
+const beatText=b=>b<.02?"なし":b>=1?`1秒に${b.toFixed(1)}回`:`${(1/b).toFixed(1)}秒に1回`;
+function show(){
+  const c=calc(s);
+  $("Do").textContent=s.D+"cm";$("Ao").textContent=s.A?s.A.toFixed(1)+"%":"なし";
+  $("nF").textContent=Math.round(c.f)+"ヘルツ";$("nB").textContent=beatText(c.beat);$("nT").textContent="約"+Math.round(c.t60)+"秒";
+  $("cnt").textContent=count+"回";kick();
+}
+function group(id,opts,key){
+  Object.keys(opts).forEach(k=>{const b=document.createElement("button");b.className="b";b.textContent=k;b.setAttribute("aria-pressed",s[key]===k);
+    b.onclick=()=>{s[key]=k;$(id).querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));change()};$(id).append(b)});
+}
+// 条件を変えたら、前の鐘の表示は止めて新しい鐘を見せる（音の余韻はそのまま）
+function change(){if(ring){prev=ring.o;ring=null}show()}
+group("thick",TH,"th");group("pow",PW,"pw");
+$("D").oninput=e=>{s.D=+e.target.value;change()};
+$("A").oninput=e=>{s.A=+e.target.value;change()};
+$("hit").onclick=hit;$("stop").onclick=stopAll;
+$("cz").onclick=()=>{count=0;try{localStorage.setItem("joya-count",0)}catch(e){}$("msg").textContent="";show()};
+
+/* 予想 */
+const set=o=>{Object.assign(s,o);$("D").value=s.D;$("A").value=s.A;[["thick","th"],["pow","pw"]].forEach(([i,k])=>$(i).querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.textContent===s[k])));change()};
+const Q=[
+ {q:"鐘を大きくすると、音の高さは？",a:["高くなる","低くなる","同じ"],c:1,e:"大きい鐘ほどゆっくりふるえるので、低い音になります。",x:{D:60,A:.4,th:"ふつう",pw:"ふつう"},y:{D:120,A:.4,th:"ふつう",pw:"ふつう"},n:["60cmの鐘","120cmの鐘"]},
+ {q:"強くつくと、音の高さは？",a:["高くなる","低くなる","ほぼ同じ"],c:2,e:"高さはほぼ同じ。大きな音になり、はじめのかたい音が増えます。",x:{D:86,A:.4,th:"ふつう",pw:"そっと"},y:{D:86,A:.4,th:"ふつう",pw:"力いっぱい"},n:["そっとつく","力いっぱいつく"]},
+ {q:"ゆがみがまったくない鐘。「ワーン、ワーン」といううなりは？",a:["大きくなる","なくなる","変わらない"],c:1,e:"2つの音の高さがぴったり同じになるので、うなりは消えます。",x:{D:86,A:0,th:"ふつう",pw:"ふつう"},y:{D:86,A:.8,th:"ふつう",pw:"ふつう"},n:["ゆがみなし","ゆがみ0.8%"]}
+];
+Q.forEach(q=>{
+  const d=document.createElement("div");d.className="q";d.innerHTML=`<p>${q.q}</p><div class="row"></div><p class="msg" aria-live="polite"></p><div class="row" hidden></div>`;
+  const [,r,m,t]=d.children;
+  t.style.display="none";
+  q.a.forEach((a,i)=>{const b=document.createElement("button");b.className="b";b.textContent=a;b.onclick=()=>{
+    r.querySelectorAll("button").forEach(z=>{z.disabled=true;z.setAttribute("aria-pressed",z===b)});
+    m.textContent="予想は「"+a+"」。2つを聞きくらべて確かめよう。";t.hidden=false;t.style.display="";
+    const heard=new Set();
+    [q.x,q.y].forEach((o,j)=>{const p=document.createElement("button");p.className="b go";p.textContent=q.n[j];p.onclick=()=>{
+      if(ac)live.forEach(v=>hush(v));live=[];set(o);hit();heard.add(j);
+      if(heard.size===2)m.textContent=(i===q.c?"予想どおり！ ":"予想とちがった！ ")+q.e;};t.append(p)});
+  };r.append(b)});
+  $("quiz").append(d);
+});
+
+/* なぞの鐘 */
+let my=null;
+function newM(){const p=a=>a[Math.random()*a.length|0];let n;do n={D:p([56,70,100,130,170,220]),A:p([0,.4,.8,1.2]),th:"ふつう",pw:"ふつう"};while(my&&my.D===n.D);my=n;$("mAns").disabled=true;$("mMsg").textContent=""}
+newM();
+$("mNew").onclick=()=>{newM();$("mMsg").textContent="べつの鐘になりました。"};
+$("mPlay").onclick=()=>{audio();live.forEach(v=>hush(v));live=[];ring=null;kick();sound(my,.05);$("mAns").disabled=false;$("mMsg").textContent="よく聞いて。高さは？ うなりは？"};
+$("mAns").onclick=()=>{
+  const a=calc(s),b=calc(my),r=a.f/b.f,d=a.beat-b.beat,okF=Math.abs(r-1)<.07,okB=Math.abs(d)<.16;
+  if(okF&&okB){$("mMsg").textContent=`見つけた！ なぞの鐘は、口径${my.D}cm、ゆがみ${my.A?my.A.toFixed(1)+"%":"なし"}でした。`;return}
+  $("mMsg").textContent=(okF?"高さはぴったり。":r>1?"なぞの鐘は、もっと低い音。":"なぞの鐘は、もっと高い音。")+(okB?"うなりはぴったり。":d>0?"うなりは、もっとゆっくり（または、なし）。":"うなりは、もっとはやい。");
+};
+
+/* 記録 */
+let log=[];const HEAD=["大きさ","厚さ","ゆがみ","つく強さ","高さ","うなり","ひびく時間"];
+const cells=o=>{const c=calc(o);return[o.D+"cm",o.th,o.A?o.A.toFixed(1)+"%":"なし",o.pw,Math.round(c.f)+"ヘルツ",beatText(c.beat),"約"+Math.round(c.t60)+"秒"]};
+function table(){$("tbl").innerHTML=log.length?`<table><tr>${HEAD.map(h=>`<th scope="col">${h}</th>`).join("")}</tr>${log.map(o=>`<tr>${cells(o).map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")}</table>`:'<p class="mini">まだ記録がありません。</p>'}
+const note=t=>{$("cMsg").textContent=t;setTimeout(()=>$("cMsg").textContent="",2500)};
+$("rec").onclick=()=>{log.push({...s});table();note("記録しました")};
+$("clr").onclick=()=>{log=[];table()};
+$("copy").onclick=async()=>{if(!log.length)return note("先に記録してください");try{await navigator.clipboard.writeText([HEAD,...log.map(cells)].map(r=>r.join("\t")).join("\n"));note("コピーしました")}catch(e){note("コピーできませんでした")}};
+table();show();addEventListener("resize",kick);
+</script>
+</body>
+</html>
